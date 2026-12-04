@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Digit Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab instrument shown to judges, precise and calm
+   IDEA a printed barcode label: black digits on white, the check digit boxed, scanner red for errors
+   PICTURE the number itself drawn large as a digit strip, with the weighted sum worked under each digit
+   COLOUR white ground, black ink, scanner red #d7262b for mistakes; night is the same at #0e0f11
+   TYPE IBM Plex Mono for digits, IBM Plex Sans for text
+   LAYOUT controls column left, digit strip right on a laptop; stacked title, strip, controls on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0f11);--ink:light-dark(#111214,#f1f1ef);--mut:light-dark(#62656b,#9b9ea4);--line:light-dark(#e2e3e5,#2a2c30);--panel:light-dark(#f5f5f3,#17181b);--red:light-dark(#d7262b,#ff5a52);--redbg:light-dark(#fde8e8,#3a1517)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+p{margin:0 0 12px;max-width:68ch}
+.lede{color:var(--mut);font-size:17px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.tool{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
+.ctl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;display:grid;gap:16px}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button,.btn{font:600 15px/1.2 "IBM Plex Sans",sans-serif;min-height:44px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.seg button small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button[aria-pressed=true] small{color:inherit;opacity:.75}
+.btn{text-align:center}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:hover,.seg button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input{width:100%;font:600 18px/1.2 "IBM Plex Mono",monospace;padding:11px 12px;border:1px solid var(--mut);border-radius:8px;background:var(--bg);color:var(--ink);letter-spacing:.04em}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.verdict{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:18px}
+.tag{font:700 15px/1 "IBM Plex Sans",sans-serif;padding:8px 12px;border-radius:6px;background:var(--ink);color:var(--bg);white-space:nowrap}
+.tag.bad{background:var(--red);color:#fff}
+.vtext{font-size:17px}
+.strip{display:flex;flex-wrap:wrap;gap:4px;padding-bottom:4px}
+.cell{flex:0 0 auto;width:clamp(34px,4.2vw,52px);border:1px solid var(--line);border-radius:6px;text-align:center;padding:6px 0 4px}
+.cell .d{font:600 clamp(26px,3.4vw,40px)/1.1 "IBM Plex Mono",monospace}
+.cell .w,.cell .v{font:500 13px/1.5 "IBM Plex Mono",monospace;color:var(--mut)}
+.cell.chk{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cell.chk .w,.cell.chk .v{color:inherit;opacity:.7}
+.cell.chg{border:2px solid var(--red);background:var(--redbg)}
+.cell.chg .d{color:var(--red)}
+.cell.chk.chg{background:var(--red);border-color:var(--red);color:#fff}
+.cell.chk.chg .d{color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mut);margin:10px 0 0}
+.sum{margin-top:14px;padding:14px 16px;border-left:3px solid var(--ink);background:var(--panel);font-size:15px}
+.orig{font-size:15px;color:var(--mut);margin-top:12px}
+.orig b{color:var(--ink)}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar.bad i{background:var(--red)}
+.pct.bad{color:var(--red);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 14px/1 "IBM Plex Mono",monospace;padding:10px;border-radius:6px;border:1px solid var(--red);color:var(--red);background:var(--redbg);cursor:pointer;min-height:44px}
+.none{color:var(--mut);font-size:14px}
+.scroll{overflow-x:auto}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:start;margin-top:20px}
+.notes{display:grid;gap:14px}
+.note{border-top:2px solid var(--ink);padding-top:10px}
+.note b{display:block;margin-bottom:2px}
+.foot{color:var(--mut);font-size:13px}
+@media(max-width:820px){.tool,.grid2{grid-template-columns:minmax(0,1fr)}.out{order:-1}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 4px}.bar{min-width:36px}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+ <div class="wrap">
+  <h1>Check Digit Lab</h1>
+  <p class="lede">Barcodes, bank cards and ID numbers end in a digit calculated from the others. Type or generate a number, introduce a typing mistake, and see whether the check digit catches it.</p>
+ </div>
+</header>
+
+<main>
+<section class="band" style="padding-top:0">
+ <div class="wrap tool">
+  <div class="ctl">
+   <div>
+    <label id="algL">Check-digit rule</label>
+    <div class="seg" id="algs" role="group" aria-labelledby="algL"></div>
+   </div>
+   <div>
+    <label for="num">Number</label>
+    <input id="num" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="30">
+    <p class="hint">Digits only. Spaces and dashes are ignored. An ISBN-10 may end in X.</p>
+   </div>
+   <div class="row">
+    <button class="btn" id="gen">New valid number</button>
+    <button class="btn pri" id="mis">Make a typo</button>
+   </div>
+  </div>
+
+  <div class="out">
+   <div class="verdict"><span class="tag" id="tag"></span><span class="vtext" id="vtext"></span></div>
+   <div class="strip" id="strip"></div>
+   <div class="legend"><span>Top: digit</span><span>Middle: weight</span><span>Bottom: value added to the sum</span><span>Black box: check digit</span><span style="color:var(--red)">Red: changed by the typo</span></div>
+   <div class="sum mono" id="sum"></div>
+   <div class="orig" id="orig"></div>
+  </div>
+ </div>
+</section>
+
+<hr>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Every possible typo of this number</h2>
+  <p class="lede" id="t2lede">Each mistake type is applied at every position, and every result is checked.</p>
+  <div class="scroll"><table>
+   <thead><tr><th>Mistake</th><th>Example</th><th class="n">Caught</th><th style="width:22%">Rate</th><th>Slipped through (tap to load)</th></tr></thead>
+   <tbody id="t2"></tbody>
+  </table></div>
+ </div>
+</section>
+
+<hr>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Across 1,000 random numbers per rule</h2>
+  <p class="lede">The percentage of each mistake type that each rule catches. 100% means that mistake can never slip through.</p>
+  <div class="grid2">
+   <div class="scroll"><table>
+    <thead><tr><th>Rule</th><th class="n">Wrong digit</th><th class="n">Neighbour swap</th><th class="n">Jump swap</th><th class="n">Twin</th></tr></thead>
+    <tbody id="t3"><tr><td colspan="5" class="none">Running the simulation…</td></tr></tbody>
+   </table></div>
+   <div class="notes">
+    <div class="note"><b>Every rule catches one wrong digit.</b>This is the mistake people make most often, and all four rules are designed to catch it.</div>
+    <div class="note"><b>Luhn and EAN-13 have blind spots.</b>Luhn misses the swap 09 ↔ 90. EAN-13 misses neighbour swaps of digits 5 apart, such as 1 ↔ 6. Both miss every jump swap, because positions two apart get the same weight.</div>
+    <div class="note"><b>Verhoeff catches every neighbour swap.</b>It uses a permutation table instead of repeating weights, which is one reason Aadhaar uses it.</div>
+   </div>
+  </div>
+  <p class="foot" style="margin-top:24px">All numbers on this page are randomly generated or published test values, not real cards or IDs.</p>
+ </div>
+</section>
+</main>
+
+<script>
+{
+const D=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+const P=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
+const INV=[0,4,3,2,1,5,6,7,8,9];
+
+// Each rule: steps(body) -> per-digit {w, v}, and check(body) -> check character
+const ALGS={
+ luhn:{name:"Luhn",use:"Bank cards",len:16,sample:"79927398713",
+  steps:b=>[...b].map((d,i)=>{const dbl=(b.length-1-i)%2===0;let v=+d*(dbl?2:1);if(v>9)v-=9;return{w:dbl?"×2":"×1",v}}),
+  check(b){const t=this.steps(b).reduce((s,x)=>s+x.v,0);return String((10-t%10)%10)},
+  sum(b,t){return `Sum ${t} → (10 − ${t} mod 10) mod 10 = ${this.check(b)}. Doubled values over 9 have 9 subtracted.`}},
+ ean:{name:"EAN-13",use:"Barcodes",len:13,sample:"4006381333931",
+  steps:b=>[...b].map((d,i)=>({w:i%2?"×3":"×1",v:+d*(i%2?3:1)})),
+  check(b){const t=this.steps(b).reduce((s,x)=>s+x.v,0);return String((10-t%10)%10)},
+  sum(b,t){return `Sum ${t} → (10 − ${t} mod 10) mod 10 = ${this.check(b)}`}},
+ isbn:{name:"ISBN-10",use:"Books",len:10,sample:"0306406152",
+  steps:b=>[...b].map((d,i)=>({w:"×"+(b.length+1-i),v:+d*(b.length+1-i)})),
+  check(b){const t=this.steps(b).reduce((s,x)=>s+x.v,0),c=(11-t%11)%11;return c===10?"X":String(c)},
+  sum(b,t){return `Sum ${t} → (11 − ${t} mod 11) mod 11 = ${this.check(b)}. A result of 10 is written as X.`}},
+ verhoeff:{name:"Verhoeff",use:"Aadhaar",len:12,sample:"",
+  steps:b=>[...b].map(()=>({w:"",v:""})),
+  check(b){let c=0;[...b].reverse().forEach((d,i)=>{c=D[c][P[(i+1)%8][+d]]});return String(INV[c])},
+  sum(b){return `No weights. Each digit is scrambled by a permutation that depends on its position, then combined using a 10×10 table. The result is ${this.check(b)}.`}}
+};
+ALGS.verhoeff.sample="23617892451"+ALGS.verhoeff.check("23617892451");
+
+const valid=(a,n)=>n.length>1&&/^\d+$/.test(n.slice(0,-1))&&a.check(n.slice(0,-1))===n.at(-1);
+
+const MIS=[
+ {name:"Wrong digit",ex:"1234 → 1284",gen:n=>{const o=[];for(let i=0;i<n.length;i++)for(const d of "0123456789")if(d!==n[i])o.push(n.slice(0,i)+d+n.slice(i+1));return o}},
+ {name:"Neighbour swap",ex:"1234 → 1324",gen:n=>{const o=[];for(let i=0;i<n.length-1;i++)if(n[i]!==n[i+1])o.push(n.slice(0,i)+n[i+1]+n[i]+n.slice(i+2));return o}},
+ {name:"Jump swap",ex:"1234 → 3214",gen:n=>{const o=[];for(let i=0;i<n.length-2;i++)if(n[i]!==n[i+2])o.push(n.slice(0,i)+n[i+2]+n[i+1]+n[i]+n.slice(i+3));return o}},
+ {name:"Twin error",ex:"1155 → 2255",gen:n=>{const o=[];for(let i=0;i<n.length-1;i++)if(n[i]===n[i+1])for(const d of "0123456789")if(d!==n[i])o.push(n.slice(0,i)+d+d+n.slice(i+2));return o}}
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let alg="luhn",orig="";
+
+const clean=s=>s.replace(/[\s-]/g,"").toUpperCase();
+const randomValid=(a,r=Math.random)=>{let b="";for(let i=0;i<a.len-1;i++)b+=Math.floor(r()*10);return b+a.check(b)};
+
+function setNum(n,isOrig){$("num").value=n;if(isOrig)orig=n;render()}
+
+function renderAlgs(){
+ $("algs").innerHTML=Object.entries(ALGS).map(([k,a])=>`<button type="button" data-k="${k}" aria-pressed="${k===alg}">${a.name}<small>${a.use}</small></button>`).join("");
+}
+
+function render(){
+ const a=ALGS[alg],n=clean($("num").value),ok=valid(a,n);
+ const badInput=!/^\d*X?$/.test(n)||(n.includes("X")&&alg!=="isbn")||n.length<2;
+ const body=n.slice(0,-1),digitsOk=/^\d+$/.test(body);
+ const steps=digitsOk?a.steps(body):[];
+ const diff=orig&&orig.length===n.length&&orig!==n;
+ $("tag").textContent=badInput?"Waiting":ok?"Valid":"Invalid";
+ $("tag").className="tag"+(ok||badInput?"":" bad");
+ $("vtext").textContent=badInput?"Type at least two digits.":ok?(diff?`The typo was not detected. Check digit ${n.at(-1)} still matches.`:`Check digit ${n.at(-1)} matches the other digits.`):`Expected check digit ${a.check(body)}, found ${n.at(-1)}. Mistake detected.`;
+ $("strip").innerHTML=badInput?"":[...n].map((d,i)=>{const s=steps[i],chk=i===n.length-1,chg=diff&&orig[i]!==d;
+  return `<div class="cell${chk?" chk":""}${chg?" chg":""}"><div class="d">${esc(d)}</div><div class="w">${chk?"check":s?esc(s.w)||"·":""}</div><div class="v">${chk?"&nbsp;":s?esc(s.v)||"·":""}</div></div>`}).join("");
+ const total=steps.reduce((t,x)=>t+(+x.v||0),0);
+ $("sum").textContent=badInput?"":a.sum(body,total);
+ $("sum").style.display=$("sum").textContent?"":"none";
+ $("orig").innerHTML=diff?`Original number: <b class="mono">${esc(orig)}</b>`:"";
+ renderTable(a,n,ok);
+}
+
+function renderTable(a,n,ok){
+ if(!ok){$("t2lede").textContent="Start from a valid number to test every possible typo. Press “New valid number”.";$("t2").innerHTML="";return}
+ $("t2lede").textContent=`Each mistake type is applied at every position of ${n}, and every result is checked with ${a.name}.`;
+ $("t2").innerHTML=MIS.map(m=>{const all=m.gen(n),miss=all.filter(x=>valid(a,x)),c=all.length-miss.length,p=all.length?100*c/all.length:100,bad=miss.length>0;
+  return `<tr><td><b>${m.name}</b></td><td class="mono" style="white-space:nowrap">${m.ex}</td><td class="n">${all.length?`${c} / ${all.length}`:"none possible"}</td>
+  <td><div class="bar${bad?" bad":""}"><i style="width:${p}%"></i></div></td>
+  <td>${miss.length?`<div class="chips">${miss.slice(0,4).map(x=>`<button type="button" class="chip" data-n="${x}">${x}</button>`).join("")}${miss.length>4?`<span class="none">+${miss.length-4} more</span>`:""}</div>`:`<span class="none">${all.length?"None. All caught.":"This number has no such pattern."}</span>`}</td></tr>`}).join("");
+}
+
+function simulate(samples=1000){
+ let s=42;const r=()=>(s=s*16807%2147483647)/2147483647; // seeded so the table is the same every visit
+ $("t3").innerHTML=Object.values(ALGS).map(a=>{
+  const cells=MIS.map(m=>{let c=0,t=0;for(let i=0;i<samples;i++){const n=randomValid(a,r);for(const x of m.gen(n)){t++;if(!valid(a,x))c++}}return t?100*c/t:100});
+  return `<tr><td><b>${a.name}</b><br><span class="none">${a.use}</span></td>${cells.map(p=>`<td class="n"><span class="pct${p<100?" bad":""}">${p===100?"100%":p.toFixed(1)+"%"}</span></td>`).join("")}</tr>`}).join("");
+}
+
+$("algs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;alg=b.dataset.k;renderAlgs();setNum(ALGS[alg].sample,true)});
+$("num").addEventListener("input",render);
+$("gen").addEventListener("click",()=>setNum(randomValid(ALGS[alg]),true));
+$("mis").addEventListener("click",()=>{
+ const a=ALGS[alg];let base=clean($("num").value);
+ if(!valid(a,base))base=randomValid(a);
+ orig=base;
+ const pool=MIS.map(m=>m.gen(base)).filter(x=>x.length),list=pool[Math.floor(Math.random()*pool.length)];
+ setNum(list[Math.floor(Math.random()*list.length)],false);
+});
+$("t2").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;orig=clean($("num").value);setNum(c.dataset.n,false);window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})});
+
+renderAlgs();setNum(ALGS.luhn.sample,true);
+setTimeout(simulate,50);
+}
+</script>
+</body>
+</html>
