@@ -48,7 +48,7 @@ input{width:100%;font:600 18px/1.2 "IBM Plex Mono",monospace;padding:11px 12px;b
 .cell{flex:0 0 auto;width:clamp(34px,4.2vw,52px);border:1px solid var(--line);border-radius:6px;text-align:center;padding:6px 0 4px}
 .cell .d{font:600 clamp(26px,3.4vw,40px)/1.1 "IBM Plex Mono",monospace}
 .cell .w,.cell .v{font:500 13px/1.5 "IBM Plex Mono",monospace;color:var(--mut)}
-.cell.chk{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cell.chk{background:var(--ink);color:var(--bg);border-color:var(--ink);width:auto;min-width:clamp(34px,4.2vw,52px);padding-inline:6px}
 .cell.chk .w,.cell.chk .v{color:inherit;opacity:.7}
 .cell.chg{border:2px solid var(--red);background:var(--redbg)}
 .cell.chg .d{color:var(--red)}
@@ -110,7 +110,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <div class="out">
    <div class="verdict"><span class="tag" id="tag"></span><span class="vtext" id="vtext"></span></div>
    <div class="strip" id="strip"></div>
-   <div class="legend"><span>Top: digit</span><span>Middle: weight</span><span>Bottom: value added to the sum</span><span>Black box: check digit</span><span style="color:var(--red)">Red: changed by the typo</span></div>
+   <div class="legend"><span>Top: digit</span><span>Middle: weight</span><span>Bottom: value added to the sum</span><span>Filled box: check digit</span><span style="color:var(--red)">Red: changed by the typo</span></div>
    <div class="sum mono" id="sum"></div>
    <div class="orig" id="orig"></div>
   </div>
@@ -209,7 +209,7 @@ function render(){
  const diff=orig&&orig.length===n.length&&orig!==n;
  $("tag").textContent=badInput?"Waiting":ok?"Valid":"Invalid";
  $("tag").className="tag"+(ok||badInput?"":" bad");
- $("vtext").textContent=badInput?"Type at least two digits.":ok?(diff?`The typo was not detected. Check digit ${n.at(-1)} still matches.`:`Check digit ${n.at(-1)} matches the other digits.`):`Expected check digit ${a.check(body)}, found ${n.at(-1)}. Mistake detected.`;
+ $("vtext").textContent=badInput?(n.length<2?"Type at least two digits.":alg==="isbn"?"Use digits only. Only the last character may be X.":"Use digits only."):ok?(diff?`The typo was not detected. Check digit ${n.at(-1)} still matches.`:`Check digit ${n.at(-1)} matches the other digits.`):`Expected check digit ${a.check(body)}, found ${n.at(-1)}. Mistake detected.`;
  $("strip").innerHTML=badInput?"":[...n].map((d,i)=>{const s=steps[i],chk=i===n.length-1,chg=diff&&orig[i]!==d;
   return `<div class="cell${chk?" chk":""}${chg?" chg":""}"><div class="d">${esc(d)}</div><div class="w">${chk?"check":s?esc(s.w)||"·":""}</div><div class="v">${chk?"&nbsp;":s?esc(s.v)||"·":""}</div></div>`}).join("");
  const total=steps.reduce((t,x)=>t+(+x.v||0),0);
@@ -236,7 +236,7 @@ function simulate(samples=1000){
 }
 
 $("algs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;alg=b.dataset.k;renderAlgs();setNum(ALGS[alg].sample,true)});
-$("num").addEventListener("input",render);
+$("num").addEventListener("input",()=>{orig="";render()}); // a typed number is a new number, not a typo of the last one
 $("gen").addEventListener("click",()=>setNum(randomValid(ALGS[alg]),true));
 $("mis").addEventListener("click",()=>{
  const a=ALGS[alg];let base=clean($("num").value);
