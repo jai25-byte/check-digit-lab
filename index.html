@@ -35,6 +35,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 
 .nav{position:sticky;top:12px;z-index:10;margin:12px auto 0;width:max-content;max-width:calc(100% - 32px);display:flex;gap:2px;padding:4px;border-radius:999px}
 
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;font:500 15px/1 "IBM Plex Mono",ui-monospace,monospace;color:var(--ink);text-decoration:none;white-space:pre}
+.nav a:hover{background:rgba(106,75,255,.08)}
+.nav a[aria-current=true]{background:var(--violet);color:#fff}
+.nav a:focus-visible{outline-offset:-3px}
+@media(max-width:420px){.nav a{padding:0 9px;font-size:13px}}
 #checker{text-align:center;padding:clamp(36px,6vw,72px) 0 clamp(28px,4vw,48px)}
 #checker .lede{margin:0 auto 26px}
 .seg{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:4px;border-radius:999px;margin-bottom:16px}
@@ -109,7 +114,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
 </head>
 <body>
-<nav class="nav card" aria-label="Sections"></nav>
+<nav class="nav card" aria-label="Sections">
+ <a href="#checker" data-label="Checker">Checker</a>
+ <a href="#typos" data-label="Typos">Typos</a>
+ <a href="#results" data-label="Results">Results</a>
+ <a href="#how" data-label="How it works">How it works</a>
+</nav>
 
 <main class="wrap">
 <section id="checker">
@@ -265,6 +275,50 @@ $("t2").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)ret
 
 renderAlgs();setNum(ALGS.luhn.sample,true);
 setTimeout(simulate,50);
+}
+</script>
+<script>
+// Nav labels scramble through real typos (neighbour and jump swaps), then settle: the app's idea in miniature.
+function scrambleFrames(word,rand){
+ const pairs=[];
+ for(let i=1;i<word.length;i++)for(const j of [i+1,i+2]) // index 0 stays put so the capital letter never moves
+  if(j<word.length&&word[i]!==" "&&word[j]!==" "&&word[i]!==word[j])pairs.push([i,j]);
+ if(!pairs.length)return [word];
+ const frames=[],n=3+(rand()<.5?1:0);
+ while(frames.length<n){
+  const [i,j]=pairs[Math.floor(rand()*pairs.length)],c=[...word];
+  [c[i],c[j]]=[c[j],c[i]];
+  const f=c.join("");
+  if(f!==frames.at(-1))frames.push(f);
+ }
+ return [...frames,word];
+}
+function playScramble(link){
+ const label=link.dataset.label;
+ clearInterval(link._t);
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches){link.textContent=label;return}
+ const frames=scrambleFrames(label,Math.random);
+ let i=0;
+ link.textContent=frames[i++];
+ link._t=setInterval(()=>{link.textContent=frames[i++];if(i>=frames.length)clearInterval(link._t)},100);
+}
+{
+ const links=[...document.querySelectorAll(".nav a")];
+ for(const a of links)for(const ev of ["mouseenter","focus","click"])a.addEventListener(ev,()=>playScramble(a));
+ // Current section = the lowest one whose top has passed 40% of the screen; cards sharing a row light up together.
+ const secs=links.map(a=>document.querySelector(a.getAttribute("href")));
+ const markCurrent=()=>{
+  const tops=secs.map(s=>Math.round(s.getBoundingClientRect().top));
+  const atBottom=innerHeight+scrollY>=document.documentElement.scrollHeight-2;
+  const passed=tops.filter(t=>t<=innerHeight*0.4);
+  const line=atBottom?Math.max(...tops):passed.length?Math.max(...passed):tops[0];
+  links.forEach((a,i)=>a.setAttribute("aria-current",tops[i]===line?"true":"false"));
+ };
+ let queued=false;
+ const onScroll=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;markCurrent()})}};
+ addEventListener("scroll",onScroll,{passive:true});
+ addEventListener("resize",onScroll);
+ markCurrent();
 }
 </script>
 </body>
