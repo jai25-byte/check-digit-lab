@@ -39,6 +39,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .nav a:hover{background:rgba(106,75,255,.08)}
 .nav a[aria-current=true]{background:var(--violet);color:#fff}
 .nav a:focus-visible{outline-offset:-3px}
+.nav a[aria-current=true]:focus-visible{outline-color:#fff}
 @media(max-width:420px){.nav a{padding:0 9px;font-size:13px}}
 #checker{text-align:center;padding:clamp(36px,6vw,72px) 0 clamp(28px,4vw,48px)}
 #checker .lede{margin:0 auto 26px}
@@ -47,7 +48,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .seg button small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .seg button:hover{background:rgba(106,75,255,.08)}
 .seg button[aria-pressed=true]{background:var(--violet);color:#fff;box-shadow:0 6px 16px -8px var(--violet)}
-.seg button[aria-pressed=true] small{color:rgba(255,255,255,.8)}
+.seg button[aria-pressed=true] small{color:#fff}
 .entry{display:flex;gap:8px;max-width:720px;margin:0 auto;padding:8px;border-radius:20px}
 .entry input{flex:1 1 0;width:100%;font:600 clamp(18px,2.4vw,22px)/1.2 "IBM Plex Mono",monospace;letter-spacing:.06em;padding:12px 14px;border:1px solid transparent;border-radius:14px;background:rgba(255,255,255,.9);color:var(--ink)}
 .entry input:focus-visible{outline-offset:0}
@@ -304,7 +305,9 @@ function playScramble(link){
 }
 {
  const links=[...document.querySelectorAll(".nav a")];
- for(const a of links)for(const ev of ["mouseenter","focus","click"])a.addEventListener(ev,()=>playScramble(a));
+ // Fixed accessible name so screen readers never read a scrambled frame.
+  for(const a of links)a.setAttribute("aria-label",a.dataset.label);
+  for(const a of links)for(const ev of ["mouseenter","focus","click"])a.addEventListener(ev,()=>playScramble(a));
  // Current section = the lowest one whose top has passed 40% of the screen; cards sharing a row light up together.
  const secs=links.map(a=>document.querySelector(a.getAttribute("href")));
  const markCurrent=()=>{
